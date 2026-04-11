@@ -31,21 +31,37 @@ export default function SalesPerformanceTable({
     onNextMonth
 }: Props) {
     const [searchTerm, setSearchTerm] = useState('');
-    const [sortColumn, setSortColumn] = useState<string>('case');
-    const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
+    const [sortColumn, setSortColumn] = useState<string | null>(null);
+    const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
     const [currentPage, setCurrentPage] = useState(1);
     const itemsPerPage = 6;
 
     const processTableData = (
         items: any[],
         term: string,
-        column: string,
+        column: string | null,
         order: 'asc' | 'desc',
         page: number
     ) => {
         const filtered = items.filter(item =>
             item.name.toString().toLowerCase().includes(term.toLowerCase())
         );
+
+        if (!column) {
+            filtered.sort((a, b) => {
+                if (a.consult !== b.consult) {
+                    return b.consult - a.consult;
+                }
+
+                return (b.amountNum || 0) - (a.amountNum || 0);
+            });
+
+            const totalPages = Math.ceil(filtered.length / itemsPerPage);
+            const startIdx = (page - 1) * itemsPerPage;
+            const paginatedData = filtered.slice(startIdx, startIdx + itemsPerPage);
+
+            return { data: paginatedData, totalPages, totalCount: filtered.length };
+        }
 
         filtered.sort((a, b) => {
             // 문자열 컬럼은 숫자 필드로 정렬

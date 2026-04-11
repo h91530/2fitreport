@@ -46,8 +46,8 @@ function getConversionRateStyle(conversionRate: string) {
 }
 
 export default function SalesWrap({ data }: Props) {
-    const [sortColumn, setSortColumn] = useState<keyof SalesData>('registrations');
-    const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
+    const [sortColumn, setSortColumn] = useState<keyof SalesData | null>(null);
+    const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
     const [currentPage, setCurrentPage] = useState(1);
     const itemsPerPage = 5;
 
@@ -70,6 +70,16 @@ export default function SalesWrap({ data }: Props) {
     };
 
     const getSortedData = () => {
+        if (!sortColumn) {
+            return [...filteredSalesData].sort((a, b) => {
+                if (a.registrations !== b.registrations) {
+                    return b.registrations - a.registrations;
+                }
+
+                return (b.approvalAmountRaw || 0) - (a.approvalAmountRaw || 0);
+            });
+        }
+
         return [...filteredSalesData].sort((a, b) => {
             let aVal: any = a[sortColumn];
             let bVal: any = b[sortColumn];
