@@ -5,9 +5,10 @@ min-height: 100vh;
 
 @media (max-width: 1920px) {
     .container {
-        zoom: 80%;
+        zoom: 70%;
     }
 }
+
 
 
 .main {
