@@ -667,7 +667,7 @@ export async function GET(request: NextRequest) {
             progressData,
             currentUserId: userId,
             userLevel,
-            isRepresentative: isRep,
+            isAffiliationRep: isRep,
             companyName: userCompanyName
         });
     } catch (error) {

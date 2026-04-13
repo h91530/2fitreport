@@ -39,10 +39,12 @@ export default function Home() {
                     <h1 className={styles.mainTitle}>메인 홈</h1>
                     <p className={styles.subTitle}>오늘의 회사 현황을 한눈에 확인하세요.</p>
                 </div>
-                <div className={styles.btnWrap}>
-                    <a href="/main/company_create?create=true&consultation=true">상담요청</a>
-                    <a href="/main/company_create?create=true">기업등록</a>
-                </div>
+                {!homeData?.isAffiliationRep && (
+                    <div className={styles.btnWrap}>
+                        <a href="/main/company_create?create=true&consultation=true">상담요청</a>
+                        <a href="/main/company_create?create=true">기업등록</a>
+                    </div>
+                )}
             </div>
             <div className={styles.homeWrap}>
                 <StatisticsWrap data={homeData} />

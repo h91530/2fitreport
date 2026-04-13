@@ -618,7 +618,7 @@ function Company1Content() {
             // 기존 파일과 새 파일 합치기
             const allFiles = [...existingFiles, ...uploadedFiles];
 
-            // 진행 단계 결정 (수정 모드면 기존 progress_details 유지, 상담요청 모드면 '상담', 신규면 '서류요청')
+            // 진행 단계 결정 (수정 모드면 기존 progress_details 유지, 상담요청 모드면 '상담요청', 신규면 '서류요청')
             let progressDetails = isConsultationMode ? '상담요청' : '서류요청';
             let progressStartDate: string | null = null;
             if (isEditMode && viewId && documentData?.progress_details) {
