@@ -7,6 +7,7 @@ import styles from '../notifications.module.css';
 import NotificationItem, { Notification } from './NotificationItem';
 import Pagination from '@/app/components/Pagination/Pagination';
 import Spinner from '@/app/components/Spinner/Spinner';
+import ConfirmModal from '@/app/components/Modal/ConfirmModal';
 import { FiInbox } from 'react-icons/fi';
 import { getAdminData } from '@/lib/auth';
 
@@ -24,6 +25,12 @@ export default function NotificationList() {
     const [loading, setLoading] = useState(true);
     const [sortColumn, setSortColumn] = useState<SortColumn>('created_at');
     const [sortOrder, setSortOrder] = useState<SortOrder>('desc');
+    const [selectedNotifications, setSelectedNotifications] = useState<Set<number>>(new Set());
+    const [modalOpen, setModalOpen] = useState(false);
+    const [modalMessage, setModalMessage] = useState('');
+    const [pendingAction, setPendingAction] = useState<'delete-all' | 'delete-selected' | null>(null);
+    const [successModalOpen, setSuccessModalOpen] = useState(false);
+    const [successMessage, setSuccessMessage] = useState('');
 
     useEffect(() => {
         const fetchNotifications = async () => {
@@ -136,12 +143,133 @@ export default function NotificationList() {
         router.push(`/main/notifications/${id}`);
     };
 
+    const handleSelectNotification = (id: number, selected: boolean) => {
+        const newSelected = new Set(selectedNotifications);
+        if (selected) {
+            newSelected.add(id);
+        } else {
+            newSelected.delete(id);
+        }
+        setSelectedNotifications(newSelected);
+    };
+
+    const handleSelectAll = (selected: boolean) => {
+        if (selected) {
+            const allIds = new Set(filteredNotifications.map(n => n.id));
+            setSelectedNotifications(allIds);
+        } else {
+            setSelectedNotifications(new Set());
+        }
+    };
+
+    const handleDeleteSelected = () => {
+        if (selectedNotifications.size === 0) {
+            setModalMessage('삭제할 항목을 선택해주세요.');
+            setModalOpen(true);
+            return;
+        }
+
+        setModalMessage(`${selectedNotifications.size}개의 알림을 삭제하시겠습니까?`);
+        setPendingAction('delete-selected');
+        setModalOpen(true);
+    };
+
+    const handleDeleteAll = () => {
+        setModalMessage(`모든 알림(${filteredNotifications.length}개)을 삭제하시겠습니까?`);
+        setPendingAction('delete-all');
+        setModalOpen(true);
+    };
+
+    const confirmDelete = async () => {
+        setModalOpen(false);
+        const adminData = getAdminData();
+        const userId = adminData?.id ? adminData.id : adminData?.user_id;
+
+        if (pendingAction === 'delete-selected') {
+            try {
+                const deleteCount = selectedNotifications.size;
+                const deletePromises = Array.from(selectedNotifications).map(id =>
+                    fetch(`/api/notifications/${id}?userId=${userId}`, { method: 'DELETE' })
+                );
+
+                const results = await Promise.all(deletePromises);
+
+                if (results.every(res => res.ok)) {
+                    setNotifications(notifications.filter(n => !selectedNotifications.has(n.id)));
+                    setSelectedNotifications(new Set());
+                    setCurrentPage(1);
+                    setSuccessMessage(`${deleteCount}건의 알림이 삭제되었습니다.`);
+                    setSuccessModalOpen(true);
+                } else {
+                    setModalMessage('일부 알림 삭제에 실패했습니다.');
+                    setPendingAction(null);
+                    setModalOpen(true);
+                }
+            } catch (error) {
+                console.error('알림 선택 삭제 실패:', error);
+                setModalMessage('알림 삭제 중 오류가 발생했습니다.');
+                setPendingAction(null);
+                setModalOpen(true);
+            }
+        } else if (pendingAction === 'delete-all') {
+            try {
+                const deleteCount = filteredNotifications.length;
+                const deletePromises = filteredNotifications.map(n =>
+                    fetch(`/api/notifications/${n.id}?userId=${userId}`, { method: 'DELETE' })
+                );
+
+                const results = await Promise.all(deletePromises);
+
+                if (results.every(res => res.ok)) {
+                    setNotifications(notifications.filter(n => !filteredNotifications.map(fn => fn.id).includes(n.id)));
+                    setSelectedNotifications(new Set());
+                    setCurrentPage(1);
+                    setSuccessMessage(`${deleteCount}건의 알림이 삭제되었습니다.`);
+                    setSuccessModalOpen(true);
+                } else {
+                    setModalMessage('일부 알림 삭제에 실패했습니다.');
+                    setPendingAction(null);
+                    setModalOpen(true);
+                }
+            } catch (error) {
+                console.error('알림 전체 삭제 실패:', error);
+                setModalMessage('알림 삭제 중 오류가 발생했습니다.');
+                setPendingAction(null);
+                setModalOpen(true);
+            }
+        }
+
+        setPendingAction(null);
+    };
+
     if (loading) {
         return <Spinner fullScreen />;
     }
 
     return (
-        <div className={styles.notificationContent}>
+        <>
+            <ConfirmModal
+                isOpen={modalOpen}
+                message={modalMessage}
+                onConfirm={pendingAction ? confirmDelete : () => setModalOpen(false)}
+                onCancel={() => {
+                    setModalOpen(false);
+                    setPendingAction(null);
+                }}
+                type={pendingAction ? 'warning' : 'info'}
+                confirmButtonText={pendingAction ? '삭제' : '확인'}
+                cancelButtonText="취소"
+                hideCancel={!pendingAction}
+            />
+            <ConfirmModal
+                isOpen={successModalOpen}
+                message={successMessage}
+                onConfirm={() => setSuccessModalOpen(false)}
+                type="success"
+                confirmButtonText="확인"
+                hideCancel={true}
+            />
+            <div className={styles.notificationContent}>
             <div className={styles.filterTabs}>
                 <button
                     className={`${styles.tab} ${typeTab === 'all' ? styles.active : ''}`}
@@ -177,8 +305,25 @@ export default function NotificationList() {
 
             <div className={styles.notificationListContainer}>
                 <div className={styles.header}>
-                    <h2>알림 목록</h2>
-                    <span className={styles.count}>총 {filteredNotifications.length}건</span>
+                    <div>
+                        <h2>알림 목록</h2>
+                        <span className={styles.count}>총 {filteredNotifications.length}건</span>
+                    </div>
+                    <div className={styles.buttonGroup}>
+                        <button
+                            className={styles.deleteAllBtn}
+                            onClick={handleDeleteAll}
+                        >
+                            전체 삭제
+                        </button>
+                        <button
+                            className={`${styles.deleteSelectedBtn} ${selectedNotifications.size === 0 ? styles.disabled : ''}`}
+                            onClick={handleDeleteSelected}
+                            disabled={selectedNotifications.size === 0}
+                        >
+                            선택 삭제 ({selectedNotifications.size})
+                        </button>
+                    </div>
                 </div>
 
                 <div className={styles.searchSection}>
@@ -250,20 +395,28 @@ export default function NotificationList() {
                     <table className={styles.documentTable}>
                         <thead>
                             <tr>
-                                <th style={{ textAlign: 'center', width: '60px' }}>번호</th>
-                                <th className={styles.sortableHeader} style={{ width: '120px' }} onClick={() => handleSort('type')}>
+                                <th style={{ textAlign: 'center', width: '40px' }}>
+                                    <input
+                                        type="checkbox"
+                                        checked={selectedNotifications.size === filteredNotifications.length && filteredNotifications.length > 0}
+                                        onChange={(e) => handleSelectAll(e.target.checked)}
+                                        className={styles.checkbox}
+                                    />
+                                </th>
+                                <th style={{ textAlign: 'center', width: '70px' }}>번호</th>
+                                <th className={styles.sortableHeader} style={{ width: '180px' }} onClick={() => handleSort('type')}>
                                     유형{getSortIcon('type')}
                                 </th>
                                 <th className={styles.sortableHeader} onClick={() => handleSort('title')}>
                                     제목{getSortIcon('title')}
                                 </th>
-                                <th className={styles.sortableHeader} style={{ width: '120px' }} onClick={() => handleSort('sender_name')}>
+                                <th className={styles.sortableHeader} style={{ width: '140px' }} onClick={() => handleSort('sender_name')}>
                                     발신자{getSortIcon('sender_name')}
                                 </th>
-                                <th className={styles.sortableHeader} style={{ width: '180px' }} onClick={() => handleSort('created_at')}>
+                                <th className={styles.sortableHeader} style={{ width: '200px' }} onClick={() => handleSort('created_at')}>
                                     일시{getSortIcon('created_at')}
                                 </th>
-                                <th className={styles.sortableHeader} style={{ width: '100px', textAlign: 'center' }} onClick={() => handleSort('is_read')}>
+                                <th className={styles.sortableHeader} style={{ width: '120px', textAlign: 'center' }} onClick={() => handleSort('is_read')}>
                                     상태{getSortIcon('is_read')}
                                 </th>
                             </tr>
@@ -276,6 +429,8 @@ export default function NotificationList() {
                                         notification={notification}
                                         index={indexOfFirstItem + index + 1}
                                         onClick={handleNotificationClick}
+                                        isSelected={selectedNotifications.has(notification.id)}
+                                        onSelect={handleSelectNotification}
                                     />
                                 ))
                             ) : (
@@ -300,5 +455,6 @@ export default function NotificationList() {
                 />
             </div>
         </div>
+        </>
     );
 }

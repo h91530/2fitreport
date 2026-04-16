@@ -55,8 +55,14 @@ export async function GET(request: NextRequest) {
         if (personalError) throw personalError;
 
         // 합치기
-        const allNotifications = [...filteredGlobalNotifications, ...(personalNotifications || [])]
+        const allNotificationsRaw = [...filteredGlobalNotifications, ...(personalNotifications || [])]
             .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+
+        // 사용자가 삭제한 알림 제외 (hidden_user_ids에 포함되지 않은 것만)
+        const allNotifications = allNotificationsRaw.filter(n => {
+            const hiddenUserIds = n.hidden_user_ids || [];
+            return !hiddenUserIds.includes(userIdNum);
+        });
 
         // 3. 해당 유저의 읽음 기록 조회
         const notificationIds = allNotifications.map(n => n.id);

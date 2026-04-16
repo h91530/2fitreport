@@ -20,19 +20,42 @@ interface NotificationItemProps {
     notification: Notification;
     index: number;
     onClick: (id: number) => void;
+    isSelected: boolean;
+    onSelect: (id: number, selected: boolean) => void;
 }
 
-export default function NotificationItem({ notification, index, onClick }: NotificationItemProps) {
+export default function NotificationItem({ notification, index, onClick, isSelected, onSelect }: NotificationItemProps) {
     const formatDate = (dateString: string) => {
         const date = new Date(dateString);
         return `${date.getFullYear()}.${String(date.getMonth() + 1).padStart(2, '0')}.${String(date.getDate()).padStart(2, '0')} ${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
     };
 
+    const handleCheckboxChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        e.stopPropagation();
+        onSelect(notification.id, e.target.checked);
+    };
+
+    const handleRowClick = (e: React.MouseEvent) => {
+        // 체크박스 클릭 시 페이지 이동 방지
+        if ((e.target as HTMLElement).closest('input[type="checkbox"]')) {
+            return;
+        }
+        onClick(notification.id);
+    };
+
     return (
         <tr
             className={`${styles.documentRow} ${!notification.is_read ? styles.unreadRow : ''}`}
-            onClick={() => onClick(notification.id)}
+            onClick={handleRowClick}
         >
+            <td style={{ textAlign: 'center', width: '40px' }}>
+                <input
+                    type="checkbox"
+                    checked={isSelected}
+                    onChange={handleCheckboxChange}
+                    className={styles.checkbox}
+                />
+            </td>
             <td style={{ textAlign: 'center', width: '60px' }}>{index}</td>
             <td style={{ width: '120px' }}>
                 <span className={`${styles.itemType} ${notification.type === 'global' ? styles.typeGlobal : styles.typePersonal}`}>

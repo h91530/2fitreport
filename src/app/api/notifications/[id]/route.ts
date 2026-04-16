@@ -51,7 +51,7 @@ export async function GET(
     }
 }
 
-// DELETE: 알림 삭제
+// DELETE: 알림 숨김 (사용자별로만 삭제)
 export async function DELETE(
     request: NextRequest,
     { params }: { params: Promise<{ id: string }> }
@@ -59,19 +59,47 @@ export async function DELETE(
     try {
         const { id } = await params;
         const notificationId = parseInt(id);
+        const userId = request.nextUrl.searchParams.get('userId');
 
-        const { error } = await supabase
+        if (!userId) {
+            return NextResponse.json(
+                { error: 'userId 파라미터가 필요합니다.' },
+                { status: 400 }
+            );
+        }
+
+        // 현재 알림의 hidden_user_ids 조회
+        const { data: notification, error: fetchError } = await supabase
             .from('notifications')
-            .delete()
+            .select('hidden_user_ids')
+            .eq('id', notificationId)
+            .single();
+
+        if (fetchError || !notification) {
+            return NextResponse.json(
+                { error: '알림을 찾을 수 없습니다.' },
+                { status: 404 }
+            );
+        }
+
+        // hidden_user_ids에 현재 사용자 ID 추가
+        const hiddenUserIds = notification.hidden_user_ids || [];
+        if (!hiddenUserIds.includes(userId)) {
+            hiddenUserIds.push(userId);
+        }
+
+        const { error: updateError } = await supabase
+            .from('notifications')
+            .update({ hidden_user_ids: hiddenUserIds })
             .eq('id', notificationId);
 
-        if (error) throw error;
+        if (updateError) throw updateError;
 
         return NextResponse.json({ message: '알림이 삭제되었습니다.' });
     } catch (error) {
-        console.error('알림 삭제 실패:', error);
+        console.error('알림 숨김 실패:', error);
         return NextResponse.json(
-            { error: '알림 삭제 실패' },
+            { error: '알림 숨김 실패' },
             { status: 500 }
         );
     }
