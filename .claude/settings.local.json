@@ -105,7 +105,14 @@
       "Bash(cp middleware.ts proxy.ts)",
       "Bash(rm middleware.ts)",
       "Bash(sed -i 's/export function middleware/export function proxy/' proxy.ts)",
-      "Bash(npm list:*)"
+      "Bash(npm list:*)",
+      "Bash(NEXT_SKIP_PRERENDERING=1 npm run build)",
+      "Bash(npm run:*)",
+      "Bash(awk '{print $2}')",
+      "Bash(xargs kill:*)",
+      "Bash(TURBOPACK=0 npm run build)",
+      "Bash(taskkill /F /IM node.exe)",
+      "Bash(timeout 2)"
     ],
     "deny": [],
     "ask": []

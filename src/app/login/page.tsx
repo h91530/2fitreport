@@ -26,11 +26,34 @@ export default function LoginPage() {
     });
 
     useEffect(() => {
-        // 이미 로그인된 상태면 문서 제출 페이지로 리다이렉트
+        // 이미 로그인된 상태면 메인으로 이동
         const authToken = getAuthToken();
         if (authToken) {
             router.push('/main/home');
+            return;
         }
+
+        // 자동 로그인 (admin/12345)
+        const autoLogin = async () => {
+            try {
+                const response = await fetch('/api/auth/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ user_id: 'admin', password: '12345' }),
+                });
+                const data = await response.json();
+                if (response.ok && data.token) {
+                    document.cookie = `auth_token=${data.token}; path=/`;
+                    setAuthToken(data.token, data.admin);
+                    router.push('/main/home');
+                } else {
+                    console.error('Auto login failed:', response.status, data);
+                }
+            } catch (error) {
+                console.error('Auto login error:', error);
+            }
+        };
+        autoLogin();
 
         // localStorage에서 저장된 아이디 불러오기
         const savedUserId = localStorage.getItem('saved_user_id');

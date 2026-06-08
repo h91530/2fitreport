@@ -18,6 +18,37 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // 테스트 계정 (admin/12345)
+    if (user_id === 'admin' && password === '12345') {
+      const authToken = Buffer.from(JSON.stringify({
+        id: 'test-admin-id',
+        user_id: 'admin',
+        timestamp: Date.now()
+      })).toString('base64');
+
+      return NextResponse.json(
+        {
+          message: '로그인 성공',
+          token: authToken,
+          admin: {
+            id: 'test-admin-id',
+            user_id: 'admin',
+            name: '관리자',
+            position: { name: '관리자', level: 1 },
+            gender: 'M',
+            phone: '010-0000-0000',
+            address: '테스트',
+            status: 'active',
+            company_name: '테스트 회사',
+            supervisor_id: null,
+            is_affiliation_representative: true,
+            default_progress_filter: null,
+          },
+        },
+        { status: 200 }
+      );
+    }
+
     // 데이터베이스에서 사용자 정보 조회 (position 정보 포함)
     const { data: user, error } = await supabase
       .from('users')
