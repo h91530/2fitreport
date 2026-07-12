@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import React, { useState } from 'react';
+import { useDownloadZip } from '@/lib/hooks/useDocuments';
 import styles from './ActionModal.module.css';
 import Spinner from '@/app/components/Spinner/Spinner';
 
@@ -84,7 +85,7 @@ function formatSubmittedDate(dateStr: string): string {
     return dateStr;
 }
 
-export default function DocumentDetailModal({
+function DocumentDetailModal({
     isOpen,
     documentId,
     document,
@@ -92,58 +93,42 @@ export default function DocumentDetailModal({
     onEdit,
     canDownload,
 }: DocumentDetailModalProps) {
-    const [isDownloading, setIsDownloading] = useState(false);
     const [downloadError, setDownloadError] = useState('');
+    const { mutate: downloadZip, isPending: isDownloading } = useDownloadZip();
 
     if (!isOpen || !document) return null;
 
-    const handleDownloadZip = async () => {
+    const handleDownloadZip = () => {
         if (!document.files || document.files.length === 0) {
             setDownloadError('다운로드할 파일이 없습니다.');
             return;
         }
 
-        setIsDownloading(true);
         setDownloadError('');
+        const companyNameToSend = document.company_name || '기업';
 
-        try {
-            const companyNameToSend = document.company_name || '기업';
-            const response = await fetch('/api/download/zip', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
+        downloadZip(
+            { documentId: document.id, files: document.files, companyName: companyNameToSend },
+            {
+                onSuccess: (blob: Blob) => {
+                    const url = window.URL.createObjectURL(blob);
+                    const link = globalThis.document.createElement('a');
+                    link.href = url;
+                    const now = new Date();
+                    const dateStr = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
+                    link.download = `${companyNameToSend}_${dateStr}.zip`;
+                    globalThis.document.body.appendChild(link);
+                    link.click();
+                    window.URL.revokeObjectURL(url);
+                    globalThis.document.body.removeChild(link);
                 },
-                body: JSON.stringify({
-                    documentId: document.id,
-                    files: document.files,
-                    companyName: companyNameToSend,
-                }),
-            });
-
-            if (!response.ok) {
-                const errorData = await response.json();
-                const errorMsg = errorData.message ? `${errorData.error} - ${errorData.message}` : (errorData.error || '다운로드 실패');
-                throw new Error(errorMsg);
+                onError: (error: Error) => {
+                    const errorMessage = error.message || '파일 다운로드 중 오류가 발생했습니다.';
+                    setDownloadError(errorMessage);
+                    console.error('ZIP 다운로드 오류:', error);
+                },
             }
-
-            const blob = await response.blob();
-            const url = window.URL.createObjectURL(blob);
-            const link = globalThis.document.createElement('a');
-            link.href = url;
-            const now = new Date();
-            const dateStr = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
-            link.download = `${companyNameToSend}_${dateStr}.zip`;
-            globalThis.document.body.appendChild(link);
-            link.click();
-            window.URL.revokeObjectURL(url);
-            globalThis.document.body.removeChild(link);
-        } catch (error) {
-            const errorMessage = error instanceof Error ? error.message : '파일 다운로드 중 오류가 발생했습니다.';
-            setDownloadError(errorMessage);
-            console.error('ZIP 다운로드 오류:', error);
-        } finally {
-            setIsDownloading(false);
-        }
+        );
     };
 
     const totalFileSize = (document.files || []).reduce((sum, file) => sum + (file.size || 0), 0);
@@ -232,3 +217,5 @@ export default function DocumentDetailModal({
         </div>
     );
 }
+
+export default React.memo(DocumentDetailModal);

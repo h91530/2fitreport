@@ -1,12 +1,13 @@
 'use client';
 
+import React from 'react';
 import styles from './spinner.module.css';
 
 interface SpinnerProps {
     fullScreen?: boolean;
 }
 
-export default function Spinner({ fullScreen = false }: SpinnerProps) {
+function Spinner({ fullScreen = false }: SpinnerProps) {
     if (fullScreen) {
         return (
             <div className={styles.fullScreenContainer}>
@@ -25,3 +26,5 @@ export default function Spinner({ fullScreen = false }: SpinnerProps) {
         </div>
     );
 }
+
+export default React.memo(Spinner);

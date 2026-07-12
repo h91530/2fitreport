@@ -1,5 +1,6 @@
 'use client';
 
+import React from 'react';
 import Image from 'next/image';
 import styles from './pagination.module.css';
 
@@ -10,7 +11,7 @@ interface PaginationProps {
     onPageChange: (page: number) => void;
 }
 
-export default function Pagination({
+function Pagination({
     currentPage,
     totalItems,
     itemsPerPage,
@@ -138,3 +139,5 @@ export default function Pagination({
         </div>
     );
 }
+
+export default React.memo(Pagination);

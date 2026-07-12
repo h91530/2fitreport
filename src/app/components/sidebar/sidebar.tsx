@@ -1,10 +1,12 @@
 'use client';
 
+import React, { useEffect, useState } from 'react';
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { FiUser, FiUsers, FiLogOut, FiFile, FiClock, FiHome, FiBriefcase, FiBarChart2, FiBell, FiCheckCircle } from 'react-icons/fi';
-import { clearAuthToken, getAdminData, type AdminData } from '@/lib/auth';
+import { clearAuthToken, type AdminData } from '@/lib/auth';
+import { useCurrentUserInfo, useUnreadNotificationCount, usePendingApprovalCount, useApprovalRequestCount, useSupervisorInfo } from '@/lib/hooks/useSidebarData';
 import styles from './sidebar.module.css';
 
 interface MenuItem {
@@ -24,124 +26,28 @@ const menuItems: MenuItem[] = [
     { path: '/main/history', label: '히스토리' },
 ];
 
-export default function Sidebar() {
+function Sidebar() {
     const pathname = usePathname();
     const router = useRouter();
-    const [adminData, setAdminData] = useState<AdminData | null>(null);
+    const queryClient = useQueryClient();
     const [isMenuOpen, setIsMenuOpen] = useState(false);
-    const [unreadNotificationCount, setUnreadNotificationCount] = useState(0);
-    const [pendingApprovalCount, setPendingApprovalCount] = useState(0);
-    const [approvalRequestCount, setApprovalRequestCount] = useState(0);
-    const [supervisorInfo, setSupervisorInfo] = useState<{ name: string; user_id: string } | null>(null);
 
-
-    const fetchUnreadNotificationCount = async () => {
-        try {
-            const adminData = getAdminData();
-            if (!adminData) return;
-            const userIdParam = adminData.id ? adminData.id : adminData.user_id;
-
-            const res = await fetch(`/api/notifications?userId=${userIdParam}`, { cache: 'no-store' });
-            if (res.ok) {
-                const data = await res.json();
-                const unread = data.filter((n: any) => !n.is_read).length;
-                setUnreadNotificationCount(unread);
-            }
-        } catch (error) {
-            console.error('알림 갯수 조회 실패:', error);
-        }
-    };
-
-    const fetchPendingApprovalCount = async () => {
-        try {
-            const adminData = getAdminData();
-            // 대표(level 1), 대표실무자(level 2)만 조회 가능
-            const level = adminData?.position?.level;
-            if (level !== 1 && level !== 2) return;
-
-            const res = await fetch('/api/users?status=pending', { cache: 'no-store' });
-            if (res.ok) {
-                const data = await res.json();
-                setPendingApprovalCount(data.length || 0);
-            }
-        } catch (error) {
-            console.error('승인 대기 수 조회 실패:', error);
-        }
-    };
-
-    const fetchApprovalRequestCount = async () => {
-        try {
-            const adminData = getAdminData();
-            // 대표(level 1)만 조회 가능
-            const level = adminData?.position?.level;
-            if (level !== 1) return;
-
-            const res = await fetch('/api/documents/approval-request-count', { cache: 'no-store' });
-            if (res.ok) {
-                const data = await res.json();
-                setApprovalRequestCount(data.count || 0);
-            }
-        } catch (error) {
-            console.error('승인요청 건수 조회 실패:', error);
-        }
-    };
-
-    const fetchSupervisorInfo = async (supervisorId: number) => {
-        try {
-            const response = await fetch('/api/users');
-            if (response.ok) {
-                const users = await response.json();
-                const supervisor = users.find((user: any) => user.id === supervisorId);
-                if (supervisor) {
-                    setSupervisorInfo({
-                        name: supervisor.name,
-                        user_id: supervisor.user_id
-                    });
-                }
-            }
-        } catch (error) {
-            console.error('검수자 정보 조회 실패:', error);
-        }
-    };
+    const { data: adminData } = useCurrentUserInfo();
+    const { data: unreadNotificationCount = 0 } = useUnreadNotificationCount();
+    const { data: pendingApprovalCount = 0 } = usePendingApprovalCount();
+    const { data: approvalRequestCount = 0 } = useApprovalRequestCount();
+    const { data: supervisorInfo = null } = useSupervisorInfo(adminData?.supervisor_id);
 
     useEffect(() => {
-        const initAdminData = async () => {
-            let data = getAdminData();
-            if (!data) {
-                // 새 탭 등 sessionStorage가 비어있으면 쿠키로 API 조회
-                try {
-                    const res = await fetch('/api/auth/me');
-                    if (res.ok) {
-                        data = await res.json();
-                        sessionStorage.setItem('admin_data', JSON.stringify(data));
-                    }
-                } catch (e) {
-                    console.error('사용자 정보 조회 실패:', e);
-                }
-            }
-            if (data) {
-                setAdminData(data);
-                if (data.position?.level === 4 && data.supervisor_id) {
-                    fetchSupervisorInfo(data.supervisor_id);
-                }
-            }
-            fetchUnreadNotificationCount();
-            fetchPendingApprovalCount();
-        };
-
-        initAdminData();
-        fetchApprovalRequestCount();
-
-        // 알림 업데이트 이벤트 리스닝
         const handleNotificationUpdate = () => {
-            fetchUnreadNotificationCount();
-            fetchPendingApprovalCount();
-            fetchApprovalRequestCount();
+            queryClient.invalidateQueries({ queryKey: ['unreadNotificationCount'] });
+            queryClient.invalidateQueries({ queryKey: ['pendingApprovalCount'] });
+            queryClient.invalidateQueries({ queryKey: ['approvalRequestCount'] });
         };
 
         window.addEventListener('notificationUpdate', handleNotificationUpdate);
         return () => window.removeEventListener('notificationUpdate', handleNotificationUpdate);
-    }, []);
+    }, [queryClient]);
 
     const handleMenuClick = (path: string) => {
         if ((window as any).__isEditMode && path) {
@@ -300,3 +206,5 @@ export default function Sidebar() {
         </aside>
     );
 }
+
+export default React.memo(Sidebar);

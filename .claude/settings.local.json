@@ -112,7 +112,9 @@
       "Bash(xargs kill:*)",
       "Bash(TURBOPACK=0 npm run build)",
       "Bash(taskkill /F /IM node.exe)",
-      "Bash(timeout 2)"
+      "Bash(timeout 2)",
+      "Bash(gh repo *)",
+      "Bash(git remote *)"
     ],
     "deny": [],
     "ask": []

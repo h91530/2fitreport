@@ -1,10 +1,11 @@
 'use client';
 
+import React, { FormEvent, useState, useEffect } from 'react';
 import Image from 'next/image';
-import { FormEvent, useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Modal from '@/components/Modal/Modal';
-import { setAuthToken, getAuthToken } from '@/lib/auth';
+import { getAuthToken } from '@/lib/auth';
+import { useLogin } from '@/lib/hooks/useLogin';
 import styles from './page.module.css';
 
 interface ModalState {
@@ -13,11 +14,10 @@ interface ModalState {
     type: 'success' | 'error' | 'warning' | 'info';
 }
 
-export default function LoginPage() {
+function LoginPage() {
     const router = useRouter();
     const [userId, setUserId] = useState('');
     const [password, setPassword] = useState('');
-    const [isLoading, setIsLoading] = useState(false);
     const [rememberUserId, setRememberUserId] = useState(false);
     const [modal, setModal] = useState<ModalState>({
         isOpen: false,
@@ -25,8 +25,9 @@ export default function LoginPage() {
         type: 'info',
     });
 
+    const { mutate: login, isPending } = useLogin();
+
     useEffect(() => {
-        // 이미 로그인된 상태면 메인으로 이동
         const authToken = getAuthToken();
         if (authToken) {
             router.push('/main/home');
@@ -34,84 +35,48 @@ export default function LoginPage() {
         }
 
         // 자동 로그인 (admin/12345)
-        const autoLogin = async () => {
-            try {
-                const response = await fetch('/api/auth/login', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ user_id: 'admin', password: '12345' }),
-                });
-                const data = await response.json();
-                if (response.ok && data.token) {
-                    document.cookie = `auth_token=${data.token}; path=/`;
-                    setAuthToken(data.token, data.admin);
+        login(
+            { user_id: 'admin', password: '12345' },
+            {
+                onSuccess: () => {
                     router.push('/main/home');
-                } else {
-                    console.error('Auto login failed:', response.status, data);
-                }
-            } catch (error) {
-                console.error('Auto login error:', error);
+                },
+                onError: (error) => {
+                    console.error('Auto login error:', error);
+                },
             }
-        };
-        autoLogin();
+        );
 
-        // localStorage에서 저장된 아이디 불러오기
         const savedUserId = localStorage.getItem('saved_user_id');
         if (savedUserId) {
             setUserId(savedUserId);
             setRememberUserId(true);
         }
-    }, [router]);
+    }, [router, login]);
 
-    const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
+    const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
 
-        setIsLoading(true);
-
-        try {
-            const response = await fetch('/api/auth/login', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
+        login(
+            { user_id: userId, password },
+            {
+                onSuccess: () => {
+                    if (rememberUserId) {
+                        localStorage.setItem('saved_user_id', userId);
+                    } else {
+                        localStorage.removeItem('saved_user_id');
+                    }
+                    router.push('/main/home');
                 },
-                body: JSON.stringify({
-                    user_id: userId,
-                    password: password,
-                }),
-            });
-
-            const data = await response.json();
-
-            if (response.ok) {
-                // 아이디 저장 여부에 따라 처리
-                if (rememberUserId) {
-                    localStorage.setItem('saved_user_id', userId);
-                } else {
-                    localStorage.removeItem('saved_user_id');
-                }
-
-                // 쿠키에 토큰 저장 (브라우저 종료 시 자동 삭제)
-                document.cookie = `auth_token=${data.token}; path=/`;
-                // 세션스토리지에 저장 (브라우저 종료 시 자동 삭제)
-                setAuthToken(data.token, data.admin);
-                // 문서 제출 페이지로 이동
-                router.push('/main/home');
-            } else {
-                setModal({
-                    isOpen: true,
-                    message: data.message || '아이디 또는 비밀번호가 올바르지 않습니다.',
-                    type: 'error',
-                });
+                onError: (error) => {
+                    setModal({
+                        isOpen: true,
+                        message: error.message || '아이디 또는 비밀번호가 올바르지 않습니다.',
+                        type: 'error',
+                    });
+                },
             }
-        } catch {
-            setModal({
-                isOpen: true,
-                message: '로그인 중 오류가 발생했습니다. 다시 시도해주세요.',
-                type: 'error',
-            });
-        } finally {
-            setIsLoading(false);
-        }
+        );
     };
 
     const closeModal = () => {
@@ -130,7 +95,7 @@ export default function LoginPage() {
                     placeholder="아이디"
                     value={userId}
                     onChange={(e) => setUserId(e.target.value)}
-                    disabled={isLoading}
+                    disabled={isPending}
                     autoFocus
                 />
                 <input
@@ -139,7 +104,7 @@ export default function LoginPage() {
                     placeholder="비밀번호"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    disabled={isLoading}
+                    disabled={isPending}
                 />
                 <div className={styles.rememberWrapper}>
                     <input
@@ -148,21 +113,21 @@ export default function LoginPage() {
                         id="rememberUserId"
                         checked={rememberUserId}
                         onChange={(e) => setRememberUserId(e.target.checked)}
-                        disabled={isLoading}
+                        disabled={isPending}
                     />
                     <label htmlFor="rememberUserId" className={styles.checkboxLabel}>
                         아이디 저장
                     </label>
                 </div>
-                <button className={styles.button} type="submit" disabled={isLoading}>
-                    {isLoading ? '로그인 중...' : '로그인'}
+                <button className={styles.button} type="submit" disabled={isPending}>
+                    {isPending ? '로그인 중...' : '로그인'}
                 </button>
                 <div className={styles.signupLinkWrapper}>
                     <button 
                         type="button" 
                         onClick={() => router.push('/signup')} 
                         className={styles.signupLinkButton}
-                        disabled={isLoading}
+                        disabled={isPending}
                     >
                         계정이 없으신가요? 회원가입 신청
                     </button>
@@ -179,3 +144,5 @@ export default function LoginPage() {
         </div>
     );
 }
+
+export default React.memo(LoginPage);

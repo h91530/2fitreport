@@ -1,7 +1,7 @@
 'use client';
 
+import React, { ReactNode } from 'react';
 import Image from 'next/image';
-import { ReactNode } from 'react';
 import styles from './Modal.module.css';
 
 interface ConfirmModalProps {
@@ -16,7 +16,7 @@ interface ConfirmModalProps {
   hideCancel?: boolean;
 }
 
-export default function ConfirmModal({
+function ConfirmModal({
   isOpen,
   title,
   message,
@@ -68,3 +68,5 @@ export default function ConfirmModal({
     </div>
   );
 }
+
+export default React.memo(ConfirmModal);

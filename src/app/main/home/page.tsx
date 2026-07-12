@@ -1,36 +1,29 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import React, { useEffect } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import styles from './home.module.css';
 import StatisticsWrap from './components/StatisticsWrap';
 import LogWrap from './components/LogWrap';
 import RevisionRejectedWrap from './components/RevisionRejectedWrap';
 import SalesWrap from './components/SalesWrap';
 import ProgressWrap from './components/ProgressWrap';
+import { useHomeData } from '@/lib/hooks/useHomeData';
 
-export default function Home() {
-    const [homeData, setHomeData] = useState<any>(null);
-
-    const fetchHomeData = () => {
-        fetch('/api/home', { credentials: 'include' })
-            .then(res => res.ok ? res.json() : null)
-            .then(data => { if (data) setHomeData(data); })
-            .catch(() => {});
-    };
+function Home() {
+    const queryClient = useQueryClient();
+    const { data: homeData = null } = useHomeData();
 
     useEffect(() => {
-        fetchHomeData();
-
-        // 페이지가 다시 보여질 때마다 데이터 새로고침
         const handleVisibilityChange = () => {
             if (document.visibilityState === 'visible') {
-                fetchHomeData();
+                queryClient.invalidateQueries({ queryKey: ['homeData'] });
             }
         };
 
         document.addEventListener('visibilitychange', handleVisibilityChange);
         return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
-    }, []);
+    }, [queryClient]);
 
     return (
         <div className={styles.container}>
@@ -68,3 +61,5 @@ export default function Home() {
         </div>
     );
 }
+
+export default React.memo(Home);
