@@ -7,6 +7,7 @@ const nextConfig: NextConfig = {
   reactCompiler: false,
   serverExternalPackages: ["better-auth"],
   output: "standalone",
+  staticPageGenerationTimeout: 300,
 };
 
 export default nextConfig;
